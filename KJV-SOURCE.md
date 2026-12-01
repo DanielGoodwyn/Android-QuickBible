@@ -10,7 +10,7 @@ Rebuild with `python3 scripts/import-kjv.py --output app/src/main/assets/kjv.xml
 
 The generated KJV data is not committed to this public repository. It is installed with the app, alongside WEB, so no separate text download or network request is required in the reader. Translation is a saved Settings option. Existing account sign-in and synchronization remain available.
 
-The historic text is public domain in the United States. UK Crown rights are separate. Before distributing this release, exclude the United Kingdom in the app store availability settings. The store restriction applies to the whole app package, which includes both texts. Do not publish an unrestricted direct download of the package or generated KJV asset.
+Mobile store distribution excludes the United Kingdom through Apple and Google availability settings. This applies to the whole app package, which includes both texts. The website has no IP-country lookup or geographic blocking.
 
 Source rights information: https://www.ebible.org/find/show.php?id=eng-kjv2006
 
