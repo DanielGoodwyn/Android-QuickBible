@@ -19,6 +19,19 @@ public final class BibleDataTest {
             if (!kjv.verses(book, chapter).get(verse - 1).equals(verse + ". " + fields[1])) throw new AssertionError(fields[0]);
         }
         if (!web.verses("John", 3).get(15).contains("For God so loved the world")) throw new AssertionError("WEB lookup");
+        String webXml = new String(Files.readAllBytes(Paths.get(args[0], "web.xml")), StandardCharsets.UTF_8);
+        java.util.regex.Matcher names = java.util.regex.Pattern.compile("<h>(.*?)</h>").matcher(webXml);
+        int checkedChapters = 0;
+        while (names.find()) {
+            String name = names.group(1);
+            for (int chapter = 1; !web.verses(name, chapter).isEmpty(); chapter++) {
+                if (kjv.verses(name, chapter).isEmpty()) throw new AssertionError("Reader lookup: " + name + " " + chapter);
+                checkedChapters++;
+            }
+        }
+        if (checkedChapters != 1189 || !kjv.verses("Psalms", 114).get(0).contains("strange language")) throw new AssertionError("Psalms reader lookup");
+        if (!kjv.verses("Psalm", 114).equals(kjv.verses("Psalms", 114))) throw new AssertionError("Psalm alias");
+        System.out.println("All 1,189 reader chapter lookups pass, including Psalms 114.");
         java.util.List<String> selection = java.util.Arrays.asList("15", "25", "x", "-1", "bad");
         if (!BundledBible.validSelection(selection, web.verses("Romans", 14).size()).equals(java.util.Arrays.asList("15", "25"))) throw new AssertionError("WEB selection");
         if (!BundledBible.validSelection(selection, kjv.verses("Romans", 14).size()).equals(java.util.Arrays.asList("15"))) throw new AssertionError("KJV selection");

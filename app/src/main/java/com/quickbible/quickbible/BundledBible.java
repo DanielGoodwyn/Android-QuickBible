@@ -35,8 +35,11 @@ public final class BundledBible extends DefaultHandler {
     public int verseCount() {
         int count = 0; for (Map<Integer, List<String>> chapters : books.values()) for (List<String> verses : chapters.values()) count += verses.size(); return count;
     }
+    private static String canonicalBook(String name) {
+        return name.equals("Psalm") ? "Psalms" : name;
+    }
     public List<String> verses(String name, int number) {
-        Map<Integer, List<String>> chapters = books.get(name);
+        Map<Integer, List<String>> chapters = books.get(canonicalBook(name));
         List<String> verses = chapters == null ? null : chapters.get(number);
         return verses == null ? Collections.emptyList() : Collections.unmodifiableList(verses);
     }
@@ -55,7 +58,7 @@ public final class BundledBible extends DefaultHandler {
 
     private void finishField() {
         String value = text.toString().trim();
-        if (field.equals("h")) book = value;
+        if (field.equals("h")) book = canonicalBook(value);
         else if (field.equals("c") && !value.isEmpty()) chapter = Integer.parseInt(value.split(":")[0]);
         else if (field.equals("v")) {
             if (value.isEmpty() || book.isEmpty() || chapter < 1) valid = false;
