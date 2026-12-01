@@ -19,6 +19,11 @@ public final class BibleDataTest {
             if (!kjv.verses(book, chapter).get(verse - 1).equals(verse + ". " + fields[1])) throw new AssertionError(fields[0]);
         }
         if (!web.verses("John", 3).get(15).contains("For God so loved the world")) throw new AssertionError("WEB lookup");
+        java.util.List<String> selection = java.util.Arrays.asList("15", "25", "x", "-1", "bad");
+        if (!BundledBible.validSelection(selection, web.verses("Romans", 14).size()).equals(java.util.Arrays.asList("15", "25"))) throw new AssertionError("WEB selection");
+        if (!BundledBible.validSelection(selection, kjv.verses("Romans", 14).size()).equals(java.util.Arrays.asList("15"))) throw new AssertionError("KJV selection");
+        if (!BundledBible.validSelection(java.util.Arrays.asList("25"), kjv.verses("Romans", 14).size()).equals(java.util.Arrays.asList("x"))) throw new AssertionError("Empty selection");
+        System.out.println("Verse selection regression passed.");
         System.out.println("WEB " + web.verseCount() + " verses. All " + kjv.verseCount() + " KJV verses match the pinned source; both have 66 books and 1,189 chapters.");
     }
 }

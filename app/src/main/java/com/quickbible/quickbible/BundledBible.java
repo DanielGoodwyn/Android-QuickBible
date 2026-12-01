@@ -40,6 +40,19 @@ public final class BundledBible extends DefaultHandler {
         List<String> verses = chapters == null ? null : chapters.get(number);
         return verses == null ? Collections.emptyList() : Collections.unmodifiableList(verses);
     }
+    public static List<String> validSelection(List<String> values, int verseCount) {
+        List<String> valid = new ArrayList<>();
+        if (values != null) for (String value : values) {
+            try {
+                int index = Integer.parseInt(value);
+                String normalized = Integer.toString(index);
+                if (index >= 0 && index < verseCount && !valid.contains(normalized)) valid.add(normalized);
+            } catch (NumberFormatException ignored) { }
+        }
+        if (valid.isEmpty()) valid.add("x");
+        return valid;
+    }
+
     private void finishField() {
         String value = text.toString().trim();
         if (field.equals("h")) book = value;

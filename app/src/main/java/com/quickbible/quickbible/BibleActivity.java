@@ -1289,6 +1289,7 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
                 Map<String, Object> values = new HashMap<>();
                 values.put("currentTranslation", currentTranslation);
                 values.put("currentVerse", currentVerse);
+                values.put("selectedVerses", new ArrayList<>(selectedVerses));
                 database.child("users").child(uid).updateChildren(values);
                 dialog.dismiss();
             }).setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss()).show();
@@ -1520,6 +1521,7 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
 	}
 
 	private void copyPassage() {
+        selectedVerses = new ArrayList<>(BundledBible.validSelection(selectedVerses, versesInCurrentChapter.size()));
 		String reference;
 		StringBuilder copiedText = new StringBuilder();
 		String lineBreak = "\n";
@@ -1870,6 +1872,7 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
             currentChapter = Math.max(1, Math.min(currentChapter, numberOfChaptersInBooksOfBible[currentBook - 1]));
             versesInCurrentChapter.addAll(bibleEditions.get(currentTranslation).verses(booksOfBible[currentBook - 1], currentChapter));
             if (versesInCurrentChapter.isEmpty()) return;
+            selectedVerses = new ArrayList<>(BundledBible.validSelection(selectedVerses, versesInCurrentChapter.size()));
             currentVerse = Math.max(1, Math.min(currentVerse, versesInCurrentChapter.size()));
             topLabel.setText(booksOfBible[currentBook - 1] + " " + currentChapter + ":" + currentVerse);
 			content.removeAllViews();
