@@ -12,4 +12,5 @@
     <color name="colorDaySelectedHighlight">#A0A7BF</color>
     <color name="colorNightSelectedHighlight">#40475F</color>
     <color name="colorRed">#FF0000</color>
+    <color name="ic_launcher_background">#000000</color>
 </resources>

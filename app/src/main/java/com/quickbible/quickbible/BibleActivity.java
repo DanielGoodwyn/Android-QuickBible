@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -73,6 +74,9 @@ import static java.lang.Integer.parseInt;
 
 public class BibleActivity extends AppCompatActivity implements SensorEventListener, View.OnClickListener {
 	DatabaseReference database;
+	private static Map<String, BundledBible> bibleEditions;
+	private SharedPreferences readerPreferences;
+	private String currentTranslation = "WEB";
 	FirebaseUser user;
 	Context context = this;
 	ConstraintLayout layout;
@@ -115,6 +119,9 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
 		user = FirebaseAuth.getInstance().getCurrentUser();
 		database.child("users").child(user.getUid()).child("currentPage").setValue("bible");
 		uid = user.getUid();
+		readerPreferences = getSharedPreferences("QuickBible.reader." + uid, MODE_PRIVATE);
+		restoreReaderState();
+		loadInstalledBibles();
 
 		//MARK: Set Screen Size
 
@@ -197,8 +204,8 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
 		database.child("users/" + user.getUid()).addValueEventListener(new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot dataSnapshot) {
-				currentPage = (String) dataSnapshot.child("currentPage").getValue();
-				assert currentPage != null;
+				currentPage = dataSnapshot.child("currentPage").getValue(String.class);
+				if (currentPage == null) currentPage = "bible";
 				if (currentPage.equals("profile")) {
 					goToProfile();
 				}
@@ -210,13 +217,18 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
 					freshSelectedVerses.addAll(hashSet);
 					selectedVerses = freshSelectedVerses;
 				}
-                currentBook = dataSnapshot.child("currentBook").getValue(int.class);
-                currentChapter = dataSnapshot.child("currentChapter").getValue(int.class);
-                currentVerse = dataSnapshot.child("currentVerse").getValue(int.class);
-                bottomNavigationMode = (String) dataSnapshot.child("bottomNavigationMode").getValue();
-                currentFontFamily = (String) dataSnapshot.child("currentFontFamily").getValue();
-                currentFontSize = (long) dataSnapshot.child("currentFontSize").getValue();
-				night = (boolean) dataSnapshot.child("night").getValue();
+                if (dataSnapshot.child("currentBook").getValue(Integer.class) != null) currentBook = dataSnapshot.child("currentBook").getValue(Integer.class);
+                if (dataSnapshot.child("currentChapter").getValue(Integer.class) != null) currentChapter = dataSnapshot.child("currentChapter").getValue(Integer.class);
+                if (dataSnapshot.child("currentVerse").getValue(Integer.class) != null) currentVerse = dataSnapshot.child("currentVerse").getValue(Integer.class);
+                if (dataSnapshot.child("bottomNavigationMode").getValue(String.class) != null) bottomNavigationMode = dataSnapshot.child("bottomNavigationMode").getValue(String.class);
+                if (dataSnapshot.child("currentFontFamily").getValue(String.class) != null) currentFontFamily = dataSnapshot.child("currentFontFamily").getValue(String.class);
+                if (dataSnapshot.child("currentFontSize").getValue(Long.class) != null) currentFontSize = dataSnapshot.child("currentFontSize").getValue(Long.class);
+				if (dataSnapshot.child("night").getValue(Boolean.class) != null) night = dataSnapshot.child("night").getValue(Boolean.class);
+                String translation = dataSnapshot.child("currentTranslation").getValue(String.class);
+                if (translation != null && bibleEditions.containsKey(translation) && !translation.equals(currentTranslation)) {
+                    currentTranslation = translation;
+                    formerBook = 0;
+                }
 				setStyle();
 				locate(false);
                 currentBookValue = currentBook;
@@ -230,6 +242,7 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
 		handler.postDelayed(new Runnable() {
 			@Override
 			public void run() {
+				setStyle();
 				formerBook = 0;
 				formerChapter = 0;
 				formerVerse = 0;
@@ -1248,41 +1261,73 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
 		startActivityForResult(intention, 6);
 	}
 
-	private void settings() {
-		builder = new AlertDialog.Builder(context);
-		builder.setTitle("Settings");
-		builder.setItems(new CharSequence[]{"Fullscreen", "Font Family", "Font Size", "Clear History", "Clear Highlights", "Cancel"},
-				new DialogInterface.OnClickListener() {
-					public void onClick(DialogInterface dialog, int which) {
-						switch (which) {
-							case 0:
-								vibe.vibrate(lightFeedback);
-								setFullscreen();
-								break;
-							case 1:
-								vibe.vibrate(lightFeedback);
-								fontFamily();
-								break;
-							case 2:
-								vibe.vibrate(lightFeedback);
-								fontSize();
-								break;
-							case 3:
-								vibe.vibrate(lightFeedback);
-								database.child("users").child(uid).child("history").removeValue();
-								break;
-							case 4:
-								vibe.vibrate(lightFeedback);
-								database.child("users").child(uid).child("highlights").removeValue();
-								break;
-							case 5:
-								vibe.vibrate(lightFeedback);
-								break;
-						}
-					}
-				});
-		builder.create().show();
-	}
+    private void settings() {
+        builder = new AlertDialog.Builder(context);
+        builder.setTitle("Settings");
+        builder.setItems(new CharSequence[]{"Fullscreen", "Font Family", "Font Size", "Translation: " + currentTranslation, "Clear History", "Clear Highlights", "Cancel"}, (dialog, which) -> {
+            vibe.vibrate(lightFeedback);
+            switch (which) {
+                case 0: setFullscreen(); break;
+                case 1: fontFamily(); break;
+                case 2: fontSize(); break;
+                case 3: translation(); break;
+                case 4: database.child("users").child(uid).child("history").removeValue(); break;
+                case 5: database.child("users").child(uid).child("highlights").removeValue(); break;
+                default: break;
+            }
+        });
+        builder.create().show();
+    }
+
+    private void translation() {
+        final String[] choices = {"WEB", "KJV"};
+        new AlertDialog.Builder(context).setTitle("Translation")
+            .setSingleChoiceItems(choices, currentTranslation.equals("KJV") ? 1 : 0, (dialog, which) -> {
+                currentTranslation = choices[which];
+                goTo(false);
+                saveReaderState();
+                Map<String, Object> values = new HashMap<>();
+                values.put("currentTranslation", currentTranslation);
+                values.put("currentVerse", currentVerse);
+                database.child("users").child(uid).updateChildren(values);
+                dialog.dismiss();
+            }).setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss()).show();
+    }
+
+    private synchronized void loadInstalledBibles() {
+        if (bibleEditions != null) return;
+        Map<String, BundledBible> loaded = new HashMap<>();
+        try {
+            for (String edition : new String[]{"WEB", "KJV"}) {
+                String asset = edition.equals("WEB") ? "web.xml" : "kjv.xml";
+                try (InputStream source = getAssets().open(asset)) {
+                    BundledBible bible = new BundledBible(source);
+                    if (bible.bookCount() != 66 || bible.chapterCount() != 1189 || (edition.equals("KJV") && bible.verseCount() != 31102)) throw new IllegalStateException("Invalid " + edition + " bundle");
+                    loaded.put(edition, bible);
+                }
+            }
+        } catch (Exception error) { throw new IllegalStateException("Quick Bible's installed texts are invalid", error); }
+        bibleEditions = loaded;
+    }
+
+    private void restoreReaderState() {
+        currentTranslation = readerPreferences.getString("currentTranslation", "WEB");
+        if (!currentTranslation.equals("KJV")) currentTranslation = "WEB";
+        currentBook = readerPreferences.getInt("currentBook", 1);
+        currentChapter = readerPreferences.getInt("currentChapter", 1);
+        currentVerse = readerPreferences.getInt("currentVerse", 1);
+        currentFontFamily = readerPreferences.getString("currentFontFamily", "Poppins-Regular");
+        currentFontSize = readerPreferences.getLong("currentFontSize", 18L);
+        night = readerPreferences.getBoolean("night", false);
+        bottomNavigationMode = readerPreferences.getString("bottomNavigationMode", "Verse");
+    }
+
+    private void saveReaderState() {
+        readerPreferences.edit().putString("currentTranslation", currentTranslation)
+            .putInt("currentBook", currentBook).putInt("currentChapter", currentChapter).putInt("currentVerse", currentVerse)
+            .putString("currentFontFamily", currentFontFamily).putLong("currentFontSize", currentFontSize)
+            .putBoolean("night", night).putString("bottomNavigationMode", bottomNavigationMode).apply();
+    }
 
 	private void versions() {
 		startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://biblehub.com/" + booksOfBiblePaths[currentBook - 1].toLowerCase() + "/" + currentChapter + "-" + currentVerse + ".htm")));
@@ -1763,12 +1808,16 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
 
 	private void locate(final boolean withRandomVerse) {
 		if (formerBook != currentBook || formerChapter != currentChapter || formerVerse != currentVerse || formerHighlights != highlights || formerSelectedVerses != selectedVerses || !contentMode.equals("Verses")) {
-			highlights.clear();
-			DatabaseReference ref = database.child("users").child(user.getUid()).child("highlights/" + currentBook + "/" + currentChapter);
+            highlights.clear();
+            goTo(withRandomVerse);
+            final int requestedBook = currentBook, requestedChapter = currentChapter;
+            final String requestedTranslation = currentTranslation;
+            DatabaseReference ref = database.child("users").child(user.getUid()).child("highlights/" + currentBook + "/" + currentChapter);
 			if (online) {
 				ref.addListenerForSingleValueEvent(new ValueEventListener() {
 					@Override
 					public void onDataChange(@NonNull DataSnapshot dataSnapshot) {
+                        if (currentBook != requestedBook || currentChapter != requestedChapter || !currentTranslation.equals(requestedTranslation)) return;
 						try {
 							String arrayAsString = dataSnapshot.getValue(String.class);
 							String[] items = new String[0];
@@ -1782,24 +1831,24 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
 							highlights.clear();
 							highlights.addAll(set);
 							formerHighlights = highlights;
-							goTo(withRandomVerse);
+							goTo(false);
 						} catch (Exception e) {
-							goTo(withRandomVerse);
+							goTo(false);
 						}
 					}
 
 					@Override
 					public void onCancelled(@NonNull DatabaseError databaseError) {
-						goTo(withRandomVerse);
+						goTo(false);
 					}
 				});
-			} else {
-				goTo(withRandomVerse);
 			}
 		}
 	}
 
 	private void goTo(boolean withRandomVerse) {
+        currentBook = Math.max(1, Math.min(currentBook, booksOfBible.length));
+        currentChapter = Math.max(1, Math.min(currentChapter, numberOfChaptersInBooksOfBible[currentBook - 1]));
 		contentMode = "Verses";
 		left.setVisibility(View.VISIBLE);
 		right.setVisibility(View.VISIBLE);
@@ -1816,44 +1865,13 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
 			}
 			shouldClearSelection = false;
 		}
-		XmlPullParserFactory parserFactory;
-		try {
-			parserFactory = XmlPullParserFactory.newInstance();
-			XmlPullParser parser = parserFactory.newPullParser();
-			InputStream is = getAssets().open("web.xml");
-			parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false);
-			parser.setInput(is, null);
-			int eventType = parser.getEventType();
-			Scripture scripture = null;
-			while (eventType != XmlPullParser.END_DOCUMENT) {
-				String eltName;
-				if (eventType == XmlPullParser.START_TAG) {
-					eltName = parser.getName();
-					if ("book".equals(eltName)) {
-						scripture = new Scripture();
-					} else if (scripture != null) {
-						if ("h".equals(eltName)) {
-							String bookName = parser.nextText();
-							for (int i = 0; i < booksOfBible.length; i++) {
-								if (booksOfBible[i].equals(bookName)) {
-									scripture.book = i;
-								}
-							}
-						}
-						if ("c".equals(eltName)) {
-							scripture.chapter = Integer.parseInt(parser.nextText().split(":")[0]);
-						} else if ("v".equals(eltName)) {
-							String verseText = parser.nextText();
-							if (scripture.book.equals(currentBook - 1)) {
-								if (scripture.chapter.equals(currentChapter)) {
-									versesInCurrentChapter.add(verseText);
-								}
-							}
-						}
-					}
-				}
-				eventType = parser.next();
-			}
+        try {
+            currentBook = Math.max(1, Math.min(currentBook, booksOfBible.length));
+            currentChapter = Math.max(1, Math.min(currentChapter, numberOfChaptersInBooksOfBible[currentBook - 1]));
+            versesInCurrentChapter.addAll(bibleEditions.get(currentTranslation).verses(booksOfBible[currentBook - 1], currentChapter));
+            if (versesInCurrentChapter.isEmpty()) return;
+            currentVerse = Math.max(1, Math.min(currentVerse, versesInCurrentChapter.size()));
+            topLabel.setText(booksOfBible[currentBook - 1] + " " + currentChapter + ":" + currentVerse);
 			content.removeAllViews();
 			setScreenSize();
 			for (int i = 0; i < versesInCurrentChapter.size(); i++) {
@@ -2007,6 +2025,7 @@ public class BibleActivity extends AppCompatActivity implements SensorEventListe
 		formerBook = currentBook;
 		formerChapter = currentChapter;
 		formerVerse = currentVerse;
+		saveReaderState();
 	}
 
 	private void storeLocation() {
