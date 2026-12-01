@@ -105,6 +105,8 @@ public class ProfileActivity extends AppCompatActivity {
         resetPassword = findViewById(R.id.resetPassword);
         toggleNight = findViewById(R.id.toggleNight);
         checkIfUserIsSignedIn();
+        // A cached sign-in can open the installed reader without waiting for Firebase.
+        if (userIsSignedIn && Intent.ACTION_MAIN.equals(getIntent().getAction())) goToBible();
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         emailEditText.setOnEditorActionListener(new EditText.OnEditorActionListener() {
                                                     @Override
